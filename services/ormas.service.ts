@@ -56,7 +56,10 @@ function buildFilter(params: Record<string, string | undefined>) {
   if (kabupaten) filter.kabupatenKota = kabupaten;
   if (tingkat) filter.tingkat = tingkat;
   if (status) filter.statusKepengurusan = status;
-  if (bidang) filter.bidangKegiatan = bidang;
+  if (bidang) {
+    const escapedBidang = bidang.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    filter.bidangKegiatan = new RegExp(`(^|[,;|\\n]\\s*)${escapedBidang}(\\s*[,;|\\n]|$)`);
+  }
   return filter;
 }
 
@@ -146,7 +149,9 @@ export async function getBidangStats(provinsi = '', kabupaten = '') {
     const bidangDalamOrmas = new Set(
       (BIDANG_KEGIATAN.includes(rawBidang as typeof BIDANG_KEGIATAN[number])
         ? [rawBidang]
-        : rawBidang.split(/[,;|\n]+/)
+        : rawBidang.includes('|')
+          ? rawBidang.split('|')
+          : rawBidang.split(/[,;\n]+/)
       )
         .map((bidang) => bidang.trim())
         .filter(Boolean),

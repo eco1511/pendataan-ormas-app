@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ormasSchema } from "@/lib/validations";
+import { ormasSchema, ormasUpdateSchema } from "@/lib/validations";
 import { BIDANG_KEGIATAN } from "@/lib/ormas-master-data";
 import { z } from "zod";
 export type OrmasFormValues = z.infer<typeof ormasSchema>;
@@ -28,7 +28,7 @@ export default function OrmasForm({
     reset,
     formState: { errors, isSubmitting },
   } = useForm<OrmasFormInput, any, OrmasFormValues>({
-    resolver: zodResolver(ormasSchema),
+    resolver: zodResolver(initial ? ormasUpdateSchema : ormasSchema),
     defaultValues: {
       namaOrmas: "",
       kategoriOrmas: "None",
@@ -106,6 +106,15 @@ export default function OrmasForm({
       .then((r) => r.json())
       .then((d) => setKabs(d.data || []));
   }, [prov, setValue]);
+  const selectedBidang = (() => {
+    const value = watch("bidangKegiatan") || "";
+    const trimmed = value.trim();
+    if (!trimmed) return [];
+    if (bidang.includes(trimmed)) return [trimmed];
+    const separator = trimmed.includes("|") ? /\|+/ : /[;,\n]+/;
+    return trimmed.split(separator).map((item) => item.trim()).filter(Boolean);
+  })();
+  const bidangOptions = [...new Set([...bidang, ...selectedBidang])];
   const input = (
     name: keyof OrmasFormValues,
     label: string,
@@ -159,29 +168,47 @@ export default function OrmasForm({
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
       <div className="grid gap-4 md:grid-cols-2">
-        {input("namaOrmas", "Nama Ormas *")}
+        {input("namaOrmas", `Nama Ormas${initial ? "" : " *"}`)}
         {select("kategoriOrmas", "Kategori Ormas *", [
           "Perkumpulan",
           "Yayasan",
           "Tidak Berbadan Hukum",
           "None",
         ])}
-        {input("nomorSkt", "Nomor SKT / Badan Hukum *")}
+        {input("nomorSkt", `Nomor SKT / Badan Hukum${initial ? "" : " *"}`)}
         <div>
-          {select(
-            "bidangKegiatan",
-            "Bidang Kegiatan *",
-            [
-              "",
-              ...bidang,
-              ...(
-                initial?.bidangKegiatan &&
-                !bidang.includes(initial.bidangKegiatan)
-                  ? [initial.bidangKegiatan]
-                  : []
-              ),
-            ],
-          )}
+          <label className="mb-1 block text-sm font-medium">
+            Bidang Kegiatan{initial ? "" : " *"}
+          </label>
+          <div className="max-h-52 overflow-y-auto rounded-xl border p-3">
+            <div className="grid gap-2 sm:grid-cols-2">
+              {bidangOptions.map((option) => {
+                const checked = selectedBidang.includes(option);
+                return (
+                  <label key={option} className="flex items-start gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={disabled || (!checked && selectedBidang.length >= 3)}
+                      onChange={(event) => {
+                        const next = event.target.checked
+                          ? [...selectedBidang, option]
+                          : selectedBidang.filter((item) => item !== option);
+                        setValue("bidangKegiatan", next.join(" | "), {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        });
+                      }}
+                      className="mt-0.5"
+                    />
+                    <span>{option}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+          <p className="mt-1 text-xs text-gray-500">Pilih maksimal 3 bidang kegiatan.</p>
+          <FieldError name="bidangKegiatan" />
           {bidangError && (
             <p className="mt-1 text-xs text-red-600">{bidangError}</p>
           )}
@@ -195,7 +222,7 @@ export default function OrmasForm({
         ])}
         {input("periode", "Periode Kepengurusan")}
         {input("jumlahAnggota", "Jumlah Anggota", { type: "number", min: 0 })}
-        {input("ketua", "Ketua *")}
+        {input("ketua", `Ketua${initial ? "" : " *"}`)}
         {input("sekretaris", "Sekretaris")}
         {input("bendahara", "Bendahara")}
       </div>
@@ -205,7 +232,7 @@ export default function OrmasForm({
           "Provinsi",
           "Kabupaten/Kota",
         ])}
-        {select("provinsi", "Provinsi *", ["", ...provinces])}
+        {select("provinsi", `Provinsi${initial ? "" : " *"}`, ["", ...provinces])}
         {select("kabupatenKota", "Kabupaten/Kota", ["", ...kabs], {
           disabled: !prov,
         })}
@@ -213,7 +240,7 @@ export default function OrmasForm({
       <div>
         {
           <label className="mb-1 block text-sm font-medium">
-            Alamat Lengkap *
+            Alamat Lengkap{initial ? "" : " *"}
           </label>
         }
         <textarea

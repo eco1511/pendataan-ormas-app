@@ -1,5 +1,20 @@
 import { z } from 'zod';
-import { KATEGORI_ORMAS } from '@/lib/ormas-master-data';
+import { BIDANG_KEGIATAN, KATEGORI_ORMAS } from '@/lib/ormas-master-data';
+
+function splitBidangKegiatan(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return [];
+  if (BIDANG_KEGIATAN.includes(trimmed as typeof BIDANG_KEGIATAN[number])) {
+    return [trimmed];
+  }
+  const separator = trimmed.includes('|') ? /\|+/ : /[;,\n]+/;
+  return trimmed.split(separator).map((bidang) => bidang.trim()).filter(Boolean);
+}
+
+const bidangKegiatanSchema = z.string().trim().refine(
+  (value) => splitBidangKegiatan(value).length <= 3,
+  'Bidang Kegiatan maksimal 3 pilihan.',
+);
 
 export const ormasSchema = z.object({
   namaOrmas: z.string().trim().min(1, 'Nama Ormas wajib diisi.'),
@@ -13,11 +28,20 @@ export const ormasSchema = z.object({
   jumlahAnggota: z.coerce.number().int().min(0).default(0),
   alamat: z.string().trim().min(1, 'Alamat wajib diisi.'),
   nomorTelepon: z.string().trim().optional().default(''),
-  bidangKegiatan: z.string().trim().min(1, 'Bidang Kegiatan wajib diisi.'),
+  bidangKegiatan: bidangKegiatanSchema.min(1, 'Bidang Kegiatan wajib diisi.'),
   detailKegiatan: z.string().trim().optional().default(''),
   tingkat: z.enum(['Nasional', 'Provinsi', 'Kabupaten/Kota']),
   provinsi: z.string().trim().min(1, 'Provinsi wajib diisi.'),
   kabupatenKota: z.string().trim().optional().default(''),
+});
+
+export const ormasUpdateSchema = ormasSchema.extend({
+  namaOrmas: z.string().trim(),
+  nomorSkt: z.string().trim(),
+  ketua: z.string().trim(),
+  alamat: z.string().trim(),
+  bidangKegiatan: bidangKegiatanSchema,
+  provinsi: z.string().trim(),
 });
 
 export const querySchema = z.object({

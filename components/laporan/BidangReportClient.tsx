@@ -64,7 +64,7 @@ export default function BidangReportClient() {
             value={kabupaten}
             onChange={(e) => setKabupaten(e.target.value)}
             disabled={!provinsi}
-            className="rounded-xl border px-3 py-2.5"
+            className="rounded-xl border px-3 py-2.5 uppercase"
           >
             <option value="">Semua Kabupaten/Kota</option>
             {kabs.map((k) => (
