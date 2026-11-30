@@ -20,6 +20,10 @@ type Stats = {
   kategoriOrmas: Record<(typeof KATEGORI_ORMAS)[number], number>;
   tingkat: Record<string, number>;
   wilayah: Record<string, Region>;
+  bidangKegiatan: {
+    terisi: number;
+    kosong: number;
+  };
   jumlahDaerah: {
     provinsi: number;
     kabupatenKota: number;
@@ -231,6 +235,37 @@ export default function RekapOrmasClient() {
           detail={`${provinceCount} provinsi dan ${districtCount} kabupaten/kota yang sudah dinput`}
         />
       </div>
+
+      <section className="space-y-3">
+        <div>
+          <p className="text-sm font-semibold text-blue-700">Bidang Kegiatan</p>
+          <h2 className="mt-1 text-xl font-bold text-slate-900">
+            Kelengkapan bidang kegiatan
+          </h2>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <NumberCard
+            icon={Users}
+            label="Bidang kegiatan terisi"
+            value={
+              loading
+                ? "..."
+                : formatNumber(data?.bidangKegiatan?.terisi || 0)
+            }
+            detail="Jumlah Ormas dengan bidang kegiatan"
+          />
+          <NumberCard
+            icon={Users}
+            label="Bidang kegiatan kosong"
+            value={
+              loading
+                ? "..."
+                : formatNumber(data?.bidangKegiatan?.kosong || 0)
+            }
+            detail="Jumlah Ormas tanpa bidang kegiatan"
+          />
+        </div>
+      </section>
 
       <section className="space-y-3">
         <div>
