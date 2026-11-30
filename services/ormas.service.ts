@@ -45,7 +45,7 @@ function mapDoc(doc: any) {
 
 function buildFilter(params: Record<string, string | undefined>) {
   const filter: Record<string, any> = { statusData: { $ne: 'Deleted' } };
-  const { search, provinsi, kabupaten, tingkat, status, bidang } = params;
+  const { search, provinsi, kabupaten, tingkat, status, kategori, bidang } = params;
   if (search) {
     const rx = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     filter.$or = [
@@ -56,6 +56,7 @@ function buildFilter(params: Record<string, string | undefined>) {
   if (kabupaten) filter.kabupatenKota = kabupaten;
   if (tingkat) filter.tingkat = tingkat;
   if (status) filter.statusKepengurusan = status;
+  if (kategori) filter.kategoriOrmas = kategori;
   if (bidang) {
     const escapedBidang = bidang.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     filter.bidangKegiatan = new RegExp(`(^|[,;|\\n]\\s*)${escapedBidang}(\\s*[,;|\\n]|$)`);
@@ -63,7 +64,7 @@ function buildFilter(params: Record<string, string | undefined>) {
   return filter;
 }
 
-export async function listOrmas(params: {page?:number; pageSize?:number; search?:string; provinsi?:string; kabupaten?:string; tingkat?:string; status?:string; bidang?:string}) {
+export async function listOrmas(params: {page?:number; pageSize?:number; search?:string; provinsi?:string; kabupaten?:string; tingkat?:string; status?:string; kategori?:string; bidang?:string}) {
   await connectMongoDB();
   const page = Math.max(1, Number(params.page) || 1);
   const pageSize = Math.min(100, Math.max(10, Number(params.pageSize) || 20));

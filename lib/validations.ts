@@ -52,5 +52,6 @@ export const querySchema = z.object({
   kabupaten: z.string().trim().optional().default(''),
   tingkat: z.string().trim().optional().default(''),
   status: z.string().trim().optional().default(''),
+  kategori: z.string().trim().optional().default(''),
   bidang: z.string().trim().optional().default(''),
 });

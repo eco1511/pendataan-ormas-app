@@ -17,6 +17,7 @@ import * as XLSX from "xlsx";
 import { useRouter } from "next/navigation";
 import OrmasForm, { type OrmasFormValues } from "./OrmasForm";
 import Toast from "@/components/ui/Toast";
+import { KATEGORI_ORMAS } from "@/lib/ormas-master-data";
 const REQUIRED = [
   "Nama Ormas",
   "Nomor SKT",
@@ -94,6 +95,7 @@ export default function DataOrmasClient() {
   const [kab, setKab] = useState("");
   const [tingkat, setTingkat] = useState("");
   const [status, setStatus] = useState("");
+  const [kategori, setKategori] = useState("");
   const [provinces, setProvinces] = useState<string[]>([]);
   const [kabs, setKabs] = useState<string[]>([]);
   const [modal, setModal] = useState(false);
@@ -135,6 +137,7 @@ export default function DataOrmasClient() {
       kabupaten: kab,
       tingkat,
       status,
+      kategori,
     });
     const r = await fetch("/api/ormas?" + p);
     const d = await r.json();
@@ -148,7 +151,7 @@ export default function DataOrmasClient() {
   useEffect(() => {
     const t = setTimeout(() => load(1), 350);
     return () => clearTimeout(t);
-  }, [query, prov, kab, tingkat, status, pagination.pageSize]);
+  }, [query, prov, kab, tingkat, status, kategori, pagination.pageSize]);
   async function save(v: OrmasFormValues) {
     const url = editing ? "/api/ormas/" + editing._id : "/api/ormas";
     const r = await fetch(url, {
@@ -346,6 +349,7 @@ export default function DataOrmasClient() {
                       kabupaten: kab,
                       tingkat,
                       status,
+                      kategori,
                       format: "xlsx",
                     }),
                   "_blank",
@@ -366,6 +370,7 @@ export default function DataOrmasClient() {
                       kabupaten: kab,
                       tingkat,
                       status,
+                      kategori,
                       format: "csv",
                     }),
                   "_blank",
@@ -384,7 +389,19 @@ export default function DataOrmasClient() {
             </button>
           </div>
         </div>
-        <div className="mt-4 grid gap-3 border-t pt-4 md:grid-cols-4">
+        <div className="mt-4 grid gap-3 border-t pt-4 md:grid-cols-3 xl:grid-cols-5">
+          <select
+            value={kategori}
+            onChange={(e) => setKategori(e.target.value)}
+            className="rounded-xl border px-3 py-2.5"
+          >
+            <option value="">Semua Kategori</option>
+            {KATEGORI_ORMAS.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
           <select
             value={prov}
             onChange={(e) => setProv(e.target.value)}
