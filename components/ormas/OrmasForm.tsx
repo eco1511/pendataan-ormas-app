@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ormasSchema, ormasUpdateSchema } from "@/lib/validations";
-import { BIDANG_KEGIATAN } from "@/lib/ormas-master-data";
+import { BIDANG_KEGIATAN, KATEGORI_ORMAS } from "@/lib/ormas-master-data";
 import { z } from "zod";
 export type OrmasFormValues = z.infer<typeof ormasSchema>;
 type OrmasFormInput = z.input<typeof ormasSchema>;
@@ -169,12 +169,7 @@ export default function OrmasForm({
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
       <div className="grid gap-4 md:grid-cols-2">
         {input("namaOrmas", `Nama Ormas${initial ? "" : " *"}`)}
-        {select("kategoriOrmas", "Kategori Ormas *", [
-          "Perkumpulan",
-          "Yayasan",
-          "Tidak Berbadan Hukum",
-          "None",
-        ])}
+        {select("kategoriOrmas", "Kategori Ormas *", [...KATEGORI_ORMAS])}
         {input("nomorSkt", `Nomor SKT / Badan Hukum${initial ? "" : " *"}`)}
         <div>
           <label className="mb-1 block text-sm font-medium">

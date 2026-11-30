@@ -2,6 +2,7 @@ export const KATEGORI_ORMAS = [
   'Perkumpulan',
   'Yayasan',
   'Tidak Berbadan Hukum',
+  'Tidak diketahui/Tidak Terdaftar',
   'None',
 ] as const;
 

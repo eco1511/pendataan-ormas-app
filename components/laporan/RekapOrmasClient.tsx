@@ -285,7 +285,7 @@ export default function RekapOrmasClient() {
                   ? "..."
                   : formatNumber(data?.kategoriOrmas?.[kategori] || 0)
               }
-              detail="Ormas aktif"
+              detail=""
             />
           ))}
         </div>
