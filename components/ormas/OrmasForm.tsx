@@ -34,7 +34,7 @@ export default function OrmasForm({
       kategoriOrmas: "None",
       nomorSkt: "",
       periode: "",
-      statusKepengurusan: "Pusat",
+      statusKepengurusan: "",
       ketua: "",
       sekretaris: "",
       bendahara: "",
@@ -57,7 +57,7 @@ export default function OrmasForm({
       kategoriOrmas: "None",
       nomorSkt: "",
       periode: "",
-      statusKepengurusan: "Pusat",
+      statusKepengurusan: "",
       ketua: "",
       sekretaris: "",
       bendahara: "",
@@ -211,7 +211,8 @@ export default function OrmasForm({
         {input("detailKegiatan", "Detail Kegiatan")}
       </div>
       <div className="grid gap-4 md:grid-cols-3">
-        {select("statusKepengurusan", "Status Kepengurusan *", [
+        {select("statusKepengurusan", "Status Kepengurusan", [
+          "",
           "Pusat",
           "Cabang",
         ])}

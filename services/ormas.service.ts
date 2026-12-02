@@ -6,7 +6,7 @@ const JUMLAH_PROVINSI_INDONESIA = 38;
 const JUMLAH_KABUPATEN_KOTA_INDONESIA = 514;
 
 export type OrmasInput = {
-  namaOrmas: string; kategoriOrmas: typeof KATEGORI_ORMAS[number]; nomorSkt: string; periode?: string; statusKepengurusan: 'Pusat'|'Cabang'; ketua: string; sekretaris?: string;
+  namaOrmas: string; kategoriOrmas: typeof KATEGORI_ORMAS[number]; nomorSkt: string; periode?: string; statusKepengurusan: ''|'Pusat'|'Cabang'; ketua: string; sekretaris?: string;
   bendahara?: string; jumlahAnggota?: number; alamat: string; nomorTelepon?: string; bidangKegiatan: string; detailKegiatan?: string;
   tingkat: 'Nasional'|'Provinsi'|'Kabupaten/Kota'; provinsi: string; kabupatenKota?: string;
 };

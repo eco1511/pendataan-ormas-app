@@ -21,7 +21,7 @@ export const ormasSchema = z.object({
   kategoriOrmas: z.enum(KATEGORI_ORMAS),
   nomorSkt: z.string().trim().min(1, 'Nomor SKT/BH wajib diisi.'),
   periode: z.string().trim().optional().default(''),
-  statusKepengurusan: z.enum(['Pusat', 'Cabang']),
+  statusKepengurusan: z.enum(['', 'Pusat', 'Cabang']).default(''),
   ketua: z.string().trim().min(1, 'Ketua wajib diisi.'),
   sekretaris: z.string().trim().optional().default(''),
   bendahara: z.string().trim().optional().default(''),
