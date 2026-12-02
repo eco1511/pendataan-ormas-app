@@ -230,3 +230,122 @@ export async function getWilayahRecap() {
     }))
     .sort((a, b) => b.total - a.total);
 }
+
+export async function getIncompleteOrmasRecap() {
+  await connectMongoDB();
+
+  type IncompleteOrmasRow = {
+    _id: { provinsi: string; kabupatenKota: string };
+    ormasBelumLengkap: number;
+    kategoriKosong: number;
+    statusKepengurusanKosong: number;
+    bidangKegiatanKosong: number;
+  };
+  type DistrictRecap = Omit<IncompleteOrmasRow, "_id" | "ormasBelumLengkap"> & {
+    kabupatenKota: string;
+    ormasBelumLengkap: number;
+  };
+
+  const rows = await Ormas.aggregate<IncompleteOrmasRow>([
+    { $match: { statusData: { $ne: 'Deleted' } } },
+    {
+      $project: {
+        provinsi: {
+          $let: {
+            vars: { value: { $trim: { input: { $ifNull: ['$provinsi', ''] } } } },
+            in: { $cond: [{ $eq: ['$$value', ''] }, 'Belum diketahui', '$$value'] },
+          },
+        },
+        kabupatenKota: {
+          $let: {
+            vars: { value: { $trim: { input: { $ifNull: ['$kabupatenKota', ''] } } } },
+            in: { $cond: [{ $eq: ['$$value', ''] }, 'Tidak diisi / tingkat provinsi', '$$value'] },
+          },
+        },
+        kategoriKosong: {
+          $in: [{ $trim: { input: { $ifNull: ['$kategoriOrmas', ''] } } }, ['', 'None']],
+        },
+        statusKepengurusanKosong: {
+          $eq: [{ $trim: { input: { $ifNull: ['$statusKepengurusan', ''] } } }, ''],
+        },
+        bidangKegiatanKosong: {
+          $eq: [{ $trim: { input: { $ifNull: ['$bidangKegiatan', ''] } } }, ''],
+        },
+      },
+    },
+    {
+      $project: {
+        provinsi: 1,
+        kabupatenKota: 1,
+        kategoriKosong: 1,
+        statusKepengurusanKosong: 1,
+        bidangKegiatanKosong: 1,
+        belumLengkap: {
+          $or: ['$kategoriKosong', '$statusKepengurusanKosong', '$bidangKegiatanKosong'],
+        },
+      },
+    },
+    { $match: { belumLengkap: true } },
+    {
+      $group: {
+        _id: { provinsi: '$provinsi', kabupatenKota: '$kabupatenKota' },
+        ormasBelumLengkap: { $sum: 1 },
+        kategoriKosong: { $sum: { $cond: ['$kategoriKosong', 1, 0] } },
+        statusKepengurusanKosong: { $sum: { $cond: ['$statusKepengurusanKosong', 1, 0] } },
+        bidangKegiatanKosong: { $sum: { $cond: ['$bidangKegiatanKosong', 1, 0] } },
+      },
+    },
+    { $sort: { '_id.provinsi': 1, '_id.kabupatenKota': 1 } },
+  ]);
+
+  const provinces = new Map<string, {
+    provinsi: string;
+    ormasBelumLengkap: number;
+    kategoriKosong: number;
+    statusKepengurusanKosong: number;
+    bidangKegiatanKosong: number;
+    kabupaten: DistrictRecap[];
+  }>();
+  const totals = {
+    ormasBelumLengkap: 0,
+    kategoriKosong: 0,
+    statusKepengurusanKosong: 0,
+    bidangKegiatanKosong: 0,
+  };
+
+  for (const row of rows) {
+    const provinsi = String(row._id.provinsi);
+    let province = provinces.get(provinsi);
+    if (!province) {
+      province = {
+        provinsi,
+        ormasBelumLengkap: 0,
+        kategoriKosong: 0,
+        statusKepengurusanKosong: 0,
+        bidangKegiatanKosong: 0,
+        kabupaten: [],
+      };
+      provinces.set(provinsi, province);
+    }
+
+    const kabupaten = {
+      kabupatenKota: String(row._id.kabupatenKota),
+      ormasBelumLengkap: row.ormasBelumLengkap,
+      kategoriKosong: row.kategoriKosong,
+      statusKepengurusanKosong: row.statusKepengurusanKosong,
+      bidangKegiatanKosong: row.bidangKegiatanKosong,
+    };
+    province.kabupaten.push(kabupaten);
+    province.ormasBelumLengkap += kabupaten.ormasBelumLengkap;
+    province.kategoriKosong += kabupaten.kategoriKosong;
+    province.statusKepengurusanKosong += kabupaten.statusKepengurusanKosong;
+    province.bidangKegiatanKosong += kabupaten.bidangKegiatanKosong;
+
+    totals.ormasBelumLengkap += kabupaten.ormasBelumLengkap;
+    totals.kategoriKosong += kabupaten.kategoriKosong;
+    totals.statusKepengurusanKosong += kabupaten.statusKepengurusanKosong;
+    totals.bidangKegiatanKosong += kabupaten.bidangKegiatanKosong;
+  }
+
+  return { totals, data: [...provinces.values()] };
+}

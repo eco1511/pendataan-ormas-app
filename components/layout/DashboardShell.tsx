@@ -39,6 +39,7 @@ const nav = [
   },
   { href: "/dashboard/laporan/daerah-pengirim", label: "Daerah Pengirim Data", icon: MapPinned },
   { href: "/dashboard/laporan/rekap-ormas", label: "Rekap Data Ormas", icon: ClipboardCheck },
+  { href: "/dashboard/laporan/data-tidak-lengkap", label: "Data Ormas Belum Lengkap", icon: ClipboardList },
 ];
 export default function DashboardShell({
   children,
@@ -240,6 +241,7 @@ function pageTitle(path: string) {
   if (path.startsWith("/dashboard/laporan/wilayah")) return "Rekap Wilayah";
   if (path.startsWith("/dashboard/laporan/daerah-pengirim")) return "Daerah Pengirim Data";
   if (path.startsWith("/dashboard/laporan/rekap-ormas")) return "Rekap Data Ormas";
+  if (path.startsWith("/dashboard/laporan/data-tidak-lengkap")) return "Data Ormas Belum Lengkap";
   if (path.startsWith("/dashboard/pengaturan-akun")) return "Pengaturan Akun";
   if (path.startsWith("/dashboard/tambah-akun")) return "Tambah Akun";
   if (path.startsWith("/dashboard/log-aktivitas")) return "Log Aktivitas";
