@@ -56,7 +56,11 @@ function buildFilter(params: Record<string, string | undefined>) {
   if (kabupaten) filter.kabupatenKota = kabupaten;
   if (tingkat) filter.tingkat = tingkat;
   if (status) filter.statusKepengurusan = status;
-  if (kategori) filter.kategoriOrmas = kategori;
+  if (kategori === 'None') {
+    filter.kategoriOrmas = { $nin: KATEGORI_ORMAS.filter((value) => value !== 'None') };
+  } else if (kategori) {
+    filter.kategoriOrmas = kategori;
+  }
   if (bidang) {
     const escapedBidang = bidang.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     filter.bidangKegiatan = new RegExp(`(^|[,;|\\n]\\s*)${escapedBidang}(\\s*[,;|\\n]|$)`);

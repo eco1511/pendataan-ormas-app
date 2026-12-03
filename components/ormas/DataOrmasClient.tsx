@@ -153,6 +153,7 @@ export default function DataOrmasClient() {
     return () => clearTimeout(t);
   }, [query, prov, kab, tingkat, status, kategori, pagination.pageSize]);
   async function save(v: OrmasFormValues) {
+    const pageAfterSave = editing ? pagination.page : 1;
     const url = editing ? "/api/ormas/" + editing._id : "/api/ormas";
     const r = await fetch(url, {
       method: editing ? "PUT" : "POST",
@@ -167,7 +168,7 @@ export default function DataOrmasClient() {
     setToast({ message: d.message });
     setModal(false);
     setEditing(null);
-    load(1);
+    load(pageAfterSave);
   }
   async function del(id: string) {
     if (!confirm("Hapus data Ormas ini?")) return;
@@ -304,6 +305,15 @@ export default function DataOrmasClient() {
     ? (pagination.page - 1) * pagination.pageSize + 1
     : 0;
   const end = Math.min(start + rows.length - 1, pagination.total);
+  const totalPages = Math.max(1, pagination.totalPages || 1);
+  const pageWindowStart = Math.max(
+    1,
+    Math.min(pagination.page - 2, totalPages - 4),
+  );
+  const pageNumbers = Array.from(
+    { length: Math.min(5, totalPages) },
+    (_, index) => pageWindowStart + index,
+  );
   return (
     <div className="space-y-4">
       <div className="rounded-2xl bg-white p-5 shadow-sm">
@@ -537,20 +547,49 @@ export default function DataOrmasClient() {
           <div className="flex items-center gap-2">
             <button
               disabled={pagination.page <= 1}
+              onClick={() => load(1)}
+              className="rounded-lg border bg-white px-3 py-1.5 disabled:opacity-40"
+              aria-label="Halaman pertama"
+            >
+              First
+            </button>
+            <button
+              disabled={pagination.page <= 1}
               onClick={() => load(pagination.page - 1)}
               className="rounded-lg border bg-white px-3 py-1.5 disabled:opacity-40"
+              aria-label="Halaman sebelumnya"
             >
               ‹
             </button>
-            <span>
-              Hal {pagination.page}/{pagination.totalPages || 1}
-            </span>
+            {pageNumbers.map((page) => (
+              <button
+                key={page}
+                onClick={() => load(page)}
+                aria-current={page === pagination.page ? "page" : undefined}
+                className={`rounded-lg border px-3 py-1.5 ${
+                  page === pagination.page
+                    ? "border-blue-800 bg-blue-800 text-white"
+                    : "bg-white"
+                }`}
+              >
+                {page}
+              </button>
+            ))}
             <button
-              disabled={pagination.page >= pagination.totalPages}
+              disabled={pagination.page >= totalPages}
               onClick={() => load(pagination.page + 1)}
               className="rounded-lg border bg-white px-3 py-1.5 disabled:opacity-40"
+              aria-label="Halaman berikutnya"
             >
               ›
+            </button>
+            <button
+              disabled={pagination.page >= totalPages}
+              onClick={() => load(totalPages)}
+              className="rounded-lg border bg-white px-3 py-1.5 disabled:opacity-40"
+              aria-label="Halaman terakhir"
+            >
+              Last
             </button>
           </div>
         </div>
