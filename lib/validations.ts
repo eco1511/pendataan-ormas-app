@@ -1,20 +1,7 @@
 import { z } from 'zod';
-import { BIDANG_KEGIATAN, KATEGORI_ORMAS } from '@/lib/ormas-master-data';
+import { KATEGORI_ORMAS } from '@/lib/ormas-master-data';
 
-function splitBidangKegiatan(value: string) {
-  const trimmed = value.trim();
-  if (!trimmed) return [];
-  if (BIDANG_KEGIATAN.includes(trimmed as typeof BIDANG_KEGIATAN[number])) {
-    return [trimmed];
-  }
-  const separator = trimmed.includes('|') ? /\|+/ : /[;,\n]+/;
-  return trimmed.split(separator).map((bidang) => bidang.trim()).filter(Boolean);
-}
-
-const bidangKegiatanSchema = z.string().trim().refine(
-  (value) => splitBidangKegiatan(value).length <= 3,
-  'Bidang Kegiatan maksimal 3 pilihan.',
-);
+const bidangKegiatanSchema = z.string().trim();
 
 export const ormasSchema = z.object({
   namaOrmas: z.string().trim().min(1, 'Nama Ormas wajib diisi.'),

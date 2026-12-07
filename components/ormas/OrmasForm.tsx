@@ -184,7 +184,7 @@ export default function OrmasForm({
                     <input
                       type="checkbox"
                       checked={checked}
-                      disabled={disabled || (!checked && selectedBidang.length >= 3)}
+                      disabled={disabled}
                       onChange={(event) => {
                         const next = event.target.checked
                           ? [...selectedBidang, option]
@@ -202,7 +202,7 @@ export default function OrmasForm({
               })}
             </div>
           </div>
-          <p className="mt-1 text-xs text-gray-500">Pilih maksimal 3 bidang kegiatan.</p>
+          <p className="mt-1 text-xs text-gray-500">Pilih semua bidang kegiatan yang sesuai.</p>
           <FieldError name="bidangKegiatan" />
           {bidangError && (
             <p className="mt-1 text-xs text-red-600">{bidangError}</p>
