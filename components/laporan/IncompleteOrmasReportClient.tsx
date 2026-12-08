@@ -11,17 +11,39 @@ type IncompleteCounts = {
 };
 
 type IncompleteProvince = IncompleteCounts & {
+  totalOrmas: number;
   provinsi: string;
-  kabupaten: (IncompleteCounts & { kabupatenKota: string })[];
+  kabupaten: (IncompleteCounts & { totalOrmas: number; kabupatenKota: string })[];
+};
+
+type IncompleteStats = {
+  totalOrmas: number;
+  totalDaerah: number;
+  pusat: number;
+  cabang: number;
+  tingkatBelumTerinput: number;
+  perkumpulan: number;
+  yayasan: number;
+  tidakBerbadanHukum: number;
+  tidakDiketahui: number;
+  kategoriBelumTerinput: number;
+  bidangKegiatanTerisi: number;
+  bidangKegiatanBelumTerinput: number;
 };
 
 type IncompleteRecap = {
+  stats: IncompleteStats;
   totals: IncompleteCounts;
   data: IncompleteProvince[];
 };
 
 const formatNumber = (value: number) =>
   new Intl.NumberFormat("id-ID").format(value);
+const formatPercentage = (value: number, total: number) =>
+  `${total ? ((value / total) * 100).toLocaleString("id-ID", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }) : "0,00"}%`;
 
 export default function IncompleteOrmasReportClient() {
   const [recap, setRecap] = useState<IncompleteRecap | null>(null);
@@ -80,6 +102,7 @@ export default function IncompleteOrmasReportClient() {
   }
 
   const totals = recap?.totals;
+  const stats = recap?.stats;
 
   return (
     <div className="space-y-5">
@@ -114,28 +137,44 @@ export default function IncompleteOrmasReportClient() {
         </div>
       )}
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <SummaryCard
+          label="Total Ormas"
+          value={stats?.totalOrmas ?? null}
+          loading={loading}
+          detail="100% data aktif"
+        />
+        <SummaryCard
+          label="Total Daerah"
+          value={stats?.totalDaerah ?? null}
+          loading={loading}
+          detail="Provinsi dan kabupaten/kota dengan data"
+        />
         <SummaryCard
           label="Ormas belum lengkap"
           value={totals?.ormasBelumLengkap ?? null}
           loading={loading}
           highlighted
         />
-        <SummaryCard
-          label="Kategori kosong / None"
-          value={totals?.kategoriKosong ?? null}
-          loading={loading}
-        />
-        <SummaryCard
-          label="Status kepengurusan kosong"
-          value={totals?.statusKepengurusanKosong ?? null}
-          loading={loading}
-        />
-        <SummaryCard
-          label="Bidang kegiatan kosong"
-          value={totals?.bidangKegiatanKosong ?? null}
-          loading={loading}
-        />
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-3">
+        <SummaryGroup title="Berdasarkan Tingkat Ormas">
+          <StatLine label="Ormas Tingkat Pusat" value={stats?.pusat} total={stats?.totalOrmas} loading={loading} />
+          <StatLine label="Ormas Tingkat Cabang" value={stats?.cabang} total={stats?.totalOrmas} loading={loading} />
+          <StatLine label="Belum Terinput" value={stats?.tingkatBelumTerinput} total={stats?.totalOrmas} loading={loading} />
+        </SummaryGroup>
+        <SummaryGroup title="Berdasarkan Jenis Ormas">
+          <StatLine label="Perkumpulan" value={stats?.perkumpulan} total={stats?.totalOrmas} loading={loading} />
+          <StatLine label="Yayasan" value={stats?.yayasan} total={stats?.totalOrmas} loading={loading} />
+          <StatLine label="Ormas Tidak Berbadan Hukum" value={stats?.tidakBerbadanHukum} total={stats?.totalOrmas} loading={loading} />
+          <StatLine label="Tidak diketahui/Tidak Terdaftar" value={stats?.tidakDiketahui} total={stats?.totalOrmas} loading={loading} />
+          <StatLine label="Belum Terinput" value={stats?.kategoriBelumTerinput} total={stats?.totalOrmas} loading={loading} />
+        </SummaryGroup>
+        <SummaryGroup title="Berdasarkan Bidang Kegiatan">
+          <StatLine label="Bidang Kegiatan Terisi" value={stats?.bidangKegiatanTerisi} total={stats?.totalOrmas} loading={loading} />
+          <StatLine label="Belum Terinput" value={stats?.bidangKegiatanBelumTerinput} total={stats?.totalOrmas} loading={loading} />
+        </SummaryGroup>
       </section>
 
       <section className="overflow-hidden rounded-2xl bg-white shadow-sm">
@@ -145,17 +184,18 @@ export default function IncompleteOrmasReportClient() {
             Rekap per Provinsi dan Kabupaten/Kota
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Hitungan dapat tumpang tindih karena satu Ormas bisa memiliki lebih
-            dari satu kolom kosong.
+            Ormas belum lengkap dihitung satu kali jika kategori, status
+            kepengurusan, atau bidang kegiatan belum terisi.
           </p>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm">
+          <table className="w-full min-w-[900px] text-sm">
             <thead className="bg-slate-50 text-slate-600">
               <tr>
                 <th className="px-5 py-3 text-left">
                   Provinsi / Kabupaten/Kota
                 </th>
+                <th className="px-4 py-3 text-right">Total Ormas</th>
                 <th className="px-4 py-3 text-right">Ormas belum lengkap</th>
                 <th className="px-4 py-3 text-right">Kategori kosong</th>
                 <th className="px-4 py-3 text-right">Status kosong</th>
@@ -165,15 +205,19 @@ export default function IncompleteOrmasReportClient() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-slate-400">
+                  <td colSpan={6} className="py-12 text-center text-slate-400">
                     Memuat rekap...
                   </td>
                 </tr>
               ) : recap?.data.length ? (
                 recap.data.map((province) => (
                   <Fragment key={province.provinsi}>
-                    <tr className="border-t bg-blue-50 font-semibold text-slate-900">
-                      <td className="px-5 py-3">{province.provinsi}</td>
+                    <tr className={`border-t font-semibold ${province.ormasBelumLengkap === 0 ? "bg-emerald-50 text-emerald-900" : "bg-blue-50 text-slate-900"}`}>
+                      <td className="px-5 py-3">
+                        {province.provinsi}
+                        {province.ormasBelumLengkap === 0 && <CompletenessBadge />}
+                      </td>
+                      <CountCell value={province.totalOrmas} />
                       <CountCell value={province.ormasBelumLengkap} />
                       <CountCell value={province.kategoriKosong} />
                       <CountCell value={province.statusKepengurusanKosong} />
@@ -182,11 +226,13 @@ export default function IncompleteOrmasReportClient() {
                     {province.kabupaten.map((district) => (
                       <tr
                         key={`${province.provinsi}-${district.kabupatenKota}`}
-                        className="border-t text-slate-700"
+                        className={`border-t ${district.ormasBelumLengkap === 0 ? "bg-emerald-50/70 text-emerald-900" : "text-slate-700"}`}
                       >
                         <td className="px-5 py-2.5 pl-10">
                           {district.kabupatenKota}
+                          {district.ormasBelumLengkap === 0 && <CompletenessBadge />}
                         </td>
+                        <CountCell value={district.totalOrmas} />
                         <CountCell value={district.ormasBelumLengkap} />
                         <CountCell value={district.kategoriKosong} />
                         <CountCell value={district.statusKepengurusanKosong} />
@@ -197,8 +243,8 @@ export default function IncompleteOrmasReportClient() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-slate-400">
-                    Tidak ada data Ormas dengan kolom tersebut yang kosong.
+                  <td colSpan={6} className="py-12 text-center text-slate-400">
+                    Belum ada data Ormas.
                   </td>
                 </tr>
               )}
@@ -215,11 +261,13 @@ function SummaryCard({
   value,
   loading,
   highlighted = false,
+  detail,
 }: {
   label: string;
   value: number | null;
   loading: boolean;
   highlighted?: boolean;
+  detail?: string;
 }) {
   return (
     <div
@@ -233,7 +281,54 @@ function SummaryCard({
       <div className="mt-2 text-2xl font-bold text-slate-900">
         {loading ? "..." : value === null ? "—" : formatNumber(value)}
       </div>
+      {detail && <div className="mt-1 text-xs text-slate-500">{detail}</div>}
     </div>
+  );
+}
+
+function SummaryGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <h2 className="mb-3 font-bold text-slate-900">{title}</h2>
+      <div className="divide-y divide-slate-100">{children}</div>
+    </div>
+  );
+}
+
+function StatLine({
+  label,
+  value,
+  total,
+  loading,
+}: {
+  label: string;
+  value: number | undefined;
+  total: number | undefined;
+  loading: boolean;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-2.5 text-sm">
+      <span className="text-slate-600">{label}</span>
+      <span className="shrink-0 text-right font-semibold tabular-nums text-slate-900">
+        {loading || value === undefined || total === undefined
+          ? "..."
+          : `${formatNumber(value)} (${formatPercentage(value, total)})`}
+      </span>
+    </div>
+  );
+}
+
+function CompletenessBadge() {
+  return (
+    <span className="ml-2 inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+      Lengkap
+    </span>
   );
 }
 

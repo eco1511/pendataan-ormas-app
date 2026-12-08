@@ -240,70 +240,129 @@ export async function getIncompleteOrmasRecap() {
 
   type IncompleteOrmasRow = {
     _id: { provinsi: string; kabupatenKota: string };
+    totalOrmas: number;
     ormasBelumLengkap: number;
     kategoriKosong: number;
     statusKepengurusanKosong: number;
     bidangKegiatanKosong: number;
   };
-  type DistrictRecap = Omit<IncompleteOrmasRow, "_id" | "ormasBelumLengkap"> & {
+  type DistrictRecap = Omit<IncompleteOrmasRow, "_id"> & {
     kabupatenKota: string;
-    ormasBelumLengkap: number;
   };
 
-  const rows = await Ormas.aggregate<IncompleteOrmasRow>([
-    { $match: { statusData: { $ne: 'Deleted' } } },
-    {
-      $project: {
-        provinsi: {
-          $let: {
-            vars: { value: { $trim: { input: { $ifNull: ['$provinsi', ''] } } } },
-            in: { $cond: [{ $eq: ['$$value', ''] }, 'Belum diketahui', '$$value'] },
+  const [recap, jumlahProvinsi, jumlahKabupatenKota] = await Promise.all([
+    Ormas.aggregate([
+      { $match: { statusData: { $ne: 'Deleted' } } },
+      {
+        $project: {
+          provinsi: {
+            $let: {
+              vars: { value: { $trim: { input: { $ifNull: ['$provinsi', ''] } } } },
+              in: { $cond: [{ $eq: ['$$value', ''] }, 'Belum diketahui', '$$value'] },
+            },
+          },
+          kabupatenKota: {
+            $let: {
+              vars: { value: { $trim: { input: { $ifNull: ['$kabupatenKota', ''] } } } },
+              in: { $cond: [{ $eq: ['$$value', ''] }, 'Tidak diisi / tingkat provinsi', '$$value'] },
+            },
+          },
+          kategori: { $trim: { input: { $ifNull: ['$kategoriOrmas', ''] } } },
+          status: { $trim: { input: { $ifNull: ['$statusKepengurusan', ''] } } },
+          bidangTerisi: {
+            $ne: [{ $trim: { input: { $ifNull: ['$bidangKegiatan', ''] } } }, ''],
           },
         },
-        kabupatenKota: {
-          $let: {
-            vars: { value: { $trim: { input: { $ifNull: ['$kabupatenKota', ''] } } } },
-            in: { $cond: [{ $eq: ['$$value', ''] }, 'Tidak diisi / tingkat provinsi', '$$value'] },
+      },
+      {
+        $project: {
+          provinsi: 1,
+          kabupatenKota: 1,
+          kategori: 1,
+          status: 1,
+          bidangTerisi: 1,
+          kategoriKosong: {
+            $not: [{
+              $in: ['$kategori', ['Perkumpulan', 'Yayasan', 'Tidak Berbadan Hukum', 'Tidak diketahui/Tidak Terdaftar']],
+            }],
           },
-        },
-        kategoriKosong: {
-          $in: [{ $trim: { input: { $ifNull: ['$kategoriOrmas', ''] } } }, ['', 'None']],
-        },
-        statusKepengurusanKosong: {
-          $eq: [{ $trim: { input: { $ifNull: ['$statusKepengurusan', ''] } } }, ''],
-        },
-        bidangKegiatanKosong: {
-          $eq: [{ $trim: { input: { $ifNull: ['$bidangKegiatan', ''] } } }, ''],
+          statusKepengurusanKosong: { $eq: ['$status', ''] },
+          bidangKegiatanKosong: { $not: ['$bidangTerisi'] },
         },
       },
-    },
-    {
-      $project: {
-        provinsi: 1,
-        kabupatenKota: 1,
-        kategoriKosong: 1,
-        statusKepengurusanKosong: 1,
-        bidangKegiatanKosong: 1,
-        belumLengkap: {
-          $or: ['$kategoriKosong', '$statusKepengurusanKosong', '$bidangKegiatanKosong'],
+      {
+        $facet: {
+          summary: [
+            {
+              $group: {
+                _id: null,
+                totalOrmas: { $sum: 1 },
+                pusat: { $sum: { $cond: [{ $eq: ['$status', 'Pusat'] }, 1, 0] } },
+                cabang: { $sum: { $cond: [{ $eq: ['$status', 'Cabang'] }, 1, 0] } },
+                perkumpulan: { $sum: { $cond: [{ $eq: ['$kategori', 'Perkumpulan'] }, 1, 0] } },
+                yayasan: { $sum: { $cond: [{ $eq: ['$kategori', 'Yayasan'] }, 1, 0] } },
+                tidakBerbadanHukum: { $sum: { $cond: [{ $eq: ['$kategori', 'Tidak Berbadan Hukum'] }, 1, 0] } },
+                tidakDiketahui: { $sum: { $cond: [{ $eq: ['$kategori', 'Tidak diketahui/Tidak Terdaftar'] }, 1, 0] } },
+                bidangKegiatanTerisi: { $sum: { $cond: ['$bidangTerisi', 1, 0] } },
+              },
+            },
+          ],
+          regions: [
+            {
+              $group: {
+                _id: { provinsi: '$provinsi', kabupatenKota: '$kabupatenKota' },
+                totalOrmas: { $sum: 1 },
+                kategoriKosong: { $sum: { $cond: ['$kategoriKosong', 1, 0] } },
+                statusKepengurusanKosong: { $sum: { $cond: ['$statusKepengurusanKosong', 1, 0] } },
+                bidangKegiatanKosong: { $sum: { $cond: ['$bidangKegiatanKosong', 1, 0] } },
+                ormasBelumLengkap: {
+                  $sum: {
+                    $cond: [
+                      { $or: ['$kategoriKosong', '$statusKepengurusanKosong', '$bidangKegiatanKosong'] },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+              },
+            },
+            { $sort: { '_id.provinsi': 1, '_id.kabupatenKota': 1 } },
+          ],
         },
       },
-    },
-    { $match: { belumLengkap: true } },
-    {
-      $group: {
-        _id: { provinsi: '$provinsi', kabupatenKota: '$kabupatenKota' },
-        ormasBelumLengkap: { $sum: 1 },
-        kategoriKosong: { $sum: { $cond: ['$kategoriKosong', 1, 0] } },
-        statusKepengurusanKosong: { $sum: { $cond: ['$statusKepengurusanKosong', 1, 0] } },
-        bidangKegiatanKosong: { $sum: { $cond: ['$bidangKegiatanKosong', 1, 0] } },
+    ]),
+    Ormas.distinct('provinsi', {
+      statusData: { $ne: 'Deleted' },
+      tingkat: 'Provinsi',
+      provinsi: { $ne: '' },
+    }),
+    Ormas.aggregate([
+      {
+        $match: {
+          statusData: { $ne: 'Deleted' },
+          tingkat: 'Kabupaten/Kota',
+          provinsi: { $ne: '' },
+          kabupatenKota: { $ne: '' },
+        },
       },
-    },
-    { $sort: { '_id.provinsi': 1, '_id.kabupatenKota': 1 } },
+      { $group: { _id: { provinsi: '$provinsi', kabupatenKota: '$kabupatenKota' } } },
+    ]),
   ]);
+  const summary = recap[0]?.summary[0] || {
+    totalOrmas: 0,
+    pusat: 0,
+    cabang: 0,
+    perkumpulan: 0,
+    yayasan: 0,
+    tidakBerbadanHukum: 0,
+    tidakDiketahui: 0,
+    bidangKegiatanTerisi: 0,
+  };
+  const rows = recap[0]?.regions as IncompleteOrmasRow[] | undefined || [];
 
   const provinces = new Map<string, {
     provinsi: string;
+    totalOrmas: number;
     ormasBelumLengkap: number;
     kategoriKosong: number;
     statusKepengurusanKosong: number;
@@ -323,6 +382,7 @@ export async function getIncompleteOrmasRecap() {
     if (!province) {
       province = {
         provinsi,
+        totalOrmas: 0,
         ormasBelumLengkap: 0,
         kategoriKosong: 0,
         statusKepengurusanKosong: 0,
@@ -334,12 +394,14 @@ export async function getIncompleteOrmasRecap() {
 
     const kabupaten = {
       kabupatenKota: String(row._id.kabupatenKota),
+      totalOrmas: row.totalOrmas,
       ormasBelumLengkap: row.ormasBelumLengkap,
       kategoriKosong: row.kategoriKosong,
       statusKepengurusanKosong: row.statusKepengurusanKosong,
       bidangKegiatanKosong: row.bidangKegiatanKosong,
     };
     province.kabupaten.push(kabupaten);
+    province.totalOrmas += kabupaten.totalOrmas;
     province.ormasBelumLengkap += kabupaten.ormasBelumLengkap;
     province.kategoriKosong += kabupaten.kategoriKosong;
     province.statusKepengurusanKosong += kabupaten.statusKepengurusanKosong;
@@ -351,5 +413,26 @@ export async function getIncompleteOrmasRecap() {
     totals.bidangKegiatanKosong += kabupaten.bidangKegiatanKosong;
   }
 
-  return { totals, data: [...provinces.values()] };
+  const data = [...provinces.values()];
+  return {
+    stats: {
+      totalOrmas: summary.totalOrmas,
+      totalDaerah: jumlahProvinsi.length + jumlahKabupatenKota.length,
+      pusat: summary.pusat,
+      cabang: summary.cabang,
+      tingkatBelumTerinput: Math.max(0, summary.totalOrmas - summary.pusat - summary.cabang),
+      perkumpulan: summary.perkumpulan,
+      yayasan: summary.yayasan,
+      tidakBerbadanHukum: summary.tidakBerbadanHukum,
+      tidakDiketahui: summary.tidakDiketahui,
+      kategoriBelumTerinput: Math.max(
+        0,
+        summary.totalOrmas - summary.perkumpulan - summary.yayasan - summary.tidakBerbadanHukum - summary.tidakDiketahui,
+      ),
+      bidangKegiatanTerisi: summary.bidangKegiatanTerisi,
+      bidangKegiatanBelumTerinput: Math.max(0, summary.totalOrmas - summary.bidangKegiatanTerisi),
+    },
+    totals,
+    data,
+  };
 }
