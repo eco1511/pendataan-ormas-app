@@ -17,8 +17,11 @@ import {
   MapPinned,
   Bell,
   ClipboardCheck,
+  SlidersHorizontal,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { SessionUser } from "@/lib/auth";
+import type { DisableableMenuId } from "@/lib/menu-settings";
 
 type DataNotification = {
   id: string;
@@ -29,22 +32,30 @@ type DataNotification = {
   pengirim: string;
 };
 
-const nav = [
-  { href: "/dashboard", label: "Dashboard", icon: BarChart3 },
-  { href: "/dashboard/data-ormas", label: "Semua Data", icon: Table2 },
+const nav: {
+  id: DisableableMenuId;
+  href: string;
+  label: string;
+  icon: LucideIcon;
+}[] = [
+  { id: "dashboard", href: "/dashboard", label: "Dashboard", icon: BarChart3 },
+  { id: "data-ormas", href: "/dashboard/data-ormas", label: "Semua Data", icon: Table2 },
   {
+    id: "laporan-bidang",
     href: "/dashboard/laporan/bidang",
     label: "Laporan Bidang",
     icon: ClipboardList,
   },
-  { href: "/dashboard/laporan/daerah-pengirim", label: "Daerah Pengirim Data", icon: MapPinned },
-  { href: "/dashboard/laporan/rekap-ormas", label: "Rekap Data Ormas", icon: ClipboardCheck },
-  { href: "/dashboard/laporan/data-tidak-lengkap", label: "Data Ormas Belum Lengkap", icon: ClipboardList },
+  { id: "daerah-pengirim", href: "/dashboard/laporan/daerah-pengirim", label: "Daerah Pengirim Data", icon: MapPinned },
+  { id: "rekap-ormas", href: "/dashboard/laporan/rekap-ormas", label: "Rekap Data Ormas", icon: ClipboardCheck },
+  { id: "data-tidak-lengkap", href: "/dashboard/laporan/data-tidak-lengkap", label: "Data Ormas Belum Lengkap", icon: ClipboardList },
 ];
 export default function DashboardShell({
   children,
+  disabledMenuIds,
 }: {
   children: React.ReactNode;
+  disabledMenuIds: DisableableMenuId[];
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -128,7 +139,7 @@ export default function DashboardShell({
           <div className="text-xs text-blue-300">{user?.role}</div>
         </div>
         <nav className="scrollbar-thin space-y-1 overflow-y-auto p-3">
-          {nav.map((n) => (
+          {nav.filter((item) => !disabledMenuIds.includes(item.id)).map((n) => (
             <Link
               key={n.href}
               href={n.href}
@@ -139,14 +150,16 @@ export default function DashboardShell({
               {n.label}
             </Link>
           ))}
-          <Link
-            href="/dashboard/pengaturan-akun"
-            onClick={() => setOpen(false)}
-            className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm ${active("/dashboard/pengaturan-akun") ? "bg-blue-700 font-semibold" : "text-blue-100 hover:bg-blue-900"}`}
-          >
-            <Settings size={18} />
-            Pengaturan Akun
-          </Link>
+          {!disabledMenuIds.includes("pengaturan-akun") && (
+            <Link
+              href="/dashboard/pengaturan-akun"
+              onClick={() => setOpen(false)}
+              className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm ${active("/dashboard/pengaturan-akun") ? "bg-blue-700 font-semibold" : "text-blue-100 hover:bg-blue-900"}`}
+            >
+              <Settings size={18} />
+              Pengaturan Akun
+            </Link>
+          )}
           {user?.role === "Administrator" && (
             <Link
               href="/dashboard/tambah-akun"
@@ -155,6 +168,16 @@ export default function DashboardShell({
             >
               <UserPlus size={18} />
               Tambah Akun
+            </Link>
+          )}
+          {user?.role === "Administrator" && (
+            <Link
+              href="/dashboard/pengaturan-menu"
+              onClick={() => setOpen(false)}
+              className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm ${active("/dashboard/pengaturan-menu") ? "bg-blue-700 font-semibold" : "text-blue-100 hover:bg-blue-900"}`}
+            >
+              <SlidersHorizontal size={18} />
+              Pengaturan Menu
             </Link>
           )}
           {user?.role === "Administrator" && (
@@ -243,6 +266,7 @@ function pageTitle(path: string) {
   if (path.startsWith("/dashboard/laporan/rekap-ormas")) return "Rekap Data Ormas";
   if (path.startsWith("/dashboard/laporan/data-tidak-lengkap")) return "Data Ormas Belum Lengkap";
   if (path.startsWith("/dashboard/pengaturan-akun")) return "Pengaturan Akun";
+  if (path.startsWith("/dashboard/pengaturan-menu")) return "Pengaturan Menu";
   if (path.startsWith("/dashboard/tambah-akun")) return "Tambah Akun";
   if (path.startsWith("/dashboard/log-aktivitas")) return "Log Aktivitas";
   return "Pendataan Ormas";

@@ -103,6 +103,14 @@ export default function IncompleteOrmasReportClient() {
 
   const totals = recap?.totals;
   const stats = recap?.stats;
+  const estimatedComplete =
+    stats && totals
+      ? Math.max(stats.totalOrmas - totals.ormasBelumLengkap, 0)
+      : null;
+  const completenessPercentage =
+    stats && estimatedComplete !== null && stats.totalOrmas > 0
+      ? (estimatedComplete / stats.totalOrmas) * 100
+      : 0;
 
   return (
     <div className="space-y-5">
@@ -137,25 +145,59 @@ export default function IncompleteOrmasReportClient() {
         </div>
       )}
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <SummaryCard
-          label="Total Ormas"
-          value={stats?.totalOrmas ?? null}
-          loading={loading}
-          detail="100% data aktif"
-        />
-        <SummaryCard
-          label="Total Daerah"
-          value={stats?.totalDaerah ?? null}
-          loading={loading}
-          detail="Provinsi dan kabupaten/kota dengan data"
-        />
-        <SummaryCard
-          label="Ormas belum lengkap"
-          value={totals?.ormasBelumLengkap ?? null}
-          loading={loading}
-          highlighted
-        />
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+          <SummaryMetric
+            label="Total Ormas"
+            value={stats?.totalOrmas ?? null}
+            loading={loading}
+          />
+          <SummaryMetric
+            label="Total daerah"
+            value={stats?.totalDaerah ?? null}
+            loading={loading}
+          />
+          <SummaryMetric
+            label="Ormas belum lengkap"
+            value={totals?.ormasBelumLengkap ?? null}
+            loading={loading}
+            valueClassName="text-red-500"
+          />
+          <SummaryMetric
+            label="Ormas lengkap (estimasi)"
+            value={estimatedComplete}
+            loading={loading}
+            valueClassName="text-emerald-700"
+          />
+        </div>
+        <div className="mt-5 border-t border-slate-100 pt-5">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="font-semibold text-slate-900">
+                Persentase kelengkapan keseluruhan
+              </h2>
+              <div className="mt-2 text-2xl font-bold text-emerald-700">
+                {loading
+                  ? "..."
+                  : formatPercentage(estimatedComplete ?? 0, stats?.totalOrmas ?? 0)}
+              </div>
+            </div>
+            <span className="pb-1 text-sm text-slate-500">Target 100%</span>
+          </div>
+          <div
+            className="mt-3 h-3 overflow-hidden rounded-full bg-slate-100"
+            role="progressbar"
+            aria-label="Persentase kelengkapan keseluruhan"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={loading ? 0 : completenessPercentage}
+          >
+            <div
+              className="h-full rounded-full bg-emerald-600 transition-[width]"
+              style={{ width: `${completenessPercentage}%` }}
+            />
+          </div>
+        </div>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-3">
@@ -196,7 +238,6 @@ export default function IncompleteOrmasReportClient() {
                   Provinsi / Kabupaten/Kota
                 </th>
                 <th className="px-4 py-3 text-right">Total Ormas</th>
-                <th className="px-4 py-3 text-right">Ormas belum lengkap</th>
                 <th className="px-4 py-3 text-right">Kategori kosong</th>
                 <th className="px-4 py-3 text-right">Status kosong</th>
                 <th className="px-5 py-3 text-right">Bidang kosong</th>
@@ -205,7 +246,7 @@ export default function IncompleteOrmasReportClient() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400">
+                  <td colSpan={5} className="py-12 text-center text-slate-400">
                     Memuat rekap...
                   </td>
                 </tr>
@@ -218,7 +259,6 @@ export default function IncompleteOrmasReportClient() {
                         {province.ormasBelumLengkap === 0 && <CompletenessBadge />}
                       </td>
                       <CountCell value={province.totalOrmas} />
-                      <CountCell value={province.ormasBelumLengkap} />
                       <CountCell value={province.kategoriKosong} />
                       <CountCell value={province.statusKepengurusanKosong} />
                       <CountCell value={province.bidangKegiatanKosong} />
@@ -233,7 +273,6 @@ export default function IncompleteOrmasReportClient() {
                           {district.ormasBelumLengkap === 0 && <CompletenessBadge />}
                         </td>
                         <CountCell value={district.totalOrmas} />
-                        <CountCell value={district.ormasBelumLengkap} />
                         <CountCell value={district.kategoriKosong} />
                         <CountCell value={district.statusKepengurusanKosong} />
                         <CountCell value={district.bidangKegiatanKosong} />
@@ -243,7 +282,7 @@ export default function IncompleteOrmasReportClient() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400">
+                  <td colSpan={5} className="py-12 text-center text-slate-400">
                     Belum ada data Ormas.
                   </td>
                 </tr>
@@ -256,32 +295,23 @@ export default function IncompleteOrmasReportClient() {
   );
 }
 
-function SummaryCard({
+function SummaryMetric({
   label,
   value,
   loading,
-  highlighted = false,
-  detail,
+  valueClassName = "text-slate-900",
 }: {
   label: string;
   value: number | null;
   loading: boolean;
-  highlighted?: boolean;
-  detail?: string;
+  valueClassName?: string;
 }) {
   return (
-    <div
-      className={`rounded-2xl border p-4 shadow-sm ${
-        highlighted
-          ? "border-amber-200 bg-amber-50"
-          : "border-slate-200 bg-white"
-      }`}
-    >
+    <div>
       <div className="text-sm text-slate-500">{label}</div>
-      <div className="mt-2 text-2xl font-bold text-slate-900">
+      <div className={`mt-2 text-2xl font-bold ${valueClassName}`}>
         {loading ? "..." : value === null ? "—" : formatNumber(value)}
       </div>
-      {detail && <div className="mt-1 text-xs text-slate-500">{detail}</div>}
     </div>
   );
 }

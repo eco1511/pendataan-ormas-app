@@ -1,1 +1,7 @@
-import BidangReportClient from '@/components/laporan/BidangReportClient';export default function Page(){return <BidangReportClient/>}
+import BidangReportClient from "@/components/laporan/BidangReportClient";
+import { requireMenuEnabled } from "@/services/menu-settings.service";
+
+export default async function Page() {
+  await requireMenuEnabled("laporan-bidang");
+  return <BidangReportClient />;
+}

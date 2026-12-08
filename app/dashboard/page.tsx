@@ -1,2 +1,7 @@
 import DashboardClient from '@/components/dashboard/DashboardClient';
-export default function DashboardPage(){return <DashboardClient/>}
+import { requireMenuEnabled } from "@/services/menu-settings.service";
+
+export default async function DashboardPage() {
+  await requireMenuEnabled("dashboard");
+  return <DashboardClient />;
+}

@@ -1,5 +1,7 @@
 import AccountSettingsClient from '@/components/auth/AccountSettingsClient';
+import { requireMenuEnabled } from "@/services/menu-settings.service";
 
-export default function AccountSettingsPage() {
+export default async function AccountSettingsPage() {
+  await requireMenuEnabled("pengaturan-akun");
   return <AccountSettingsClient />;
 }
