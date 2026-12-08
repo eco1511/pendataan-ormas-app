@@ -96,8 +96,10 @@ export default function DataOrmasClient() {
   const [tingkat, setTingkat] = useState("");
   const [status, setStatus] = useState("");
   const [kategori, setKategori] = useState("");
+  const [bidang, setBidang] = useState("");
   const [provinces, setProvinces] = useState<string[]>([]);
   const [kabs, setKabs] = useState<string[]>([]);
+  const [fields, setFields] = useState<string[]>([]);
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -114,6 +116,9 @@ export default function DataOrmasClient() {
     fetch("/api/provinsi")
       .then((r) => r.json())
       .then((d) => setProvinces(d.data || []));
+    fetch("/api/bidang-kegiatan")
+      .then((r) => r.json())
+      .then((d) => setFields(d.data || []));
   }, []);
   useEffect(() => {
     if (!prov) {
@@ -138,6 +143,7 @@ export default function DataOrmasClient() {
       tingkat,
       status,
       kategori,
+      bidang,
     });
     const r = await fetch("/api/ormas?" + p);
     const d = await r.json();
@@ -151,7 +157,7 @@ export default function DataOrmasClient() {
   useEffect(() => {
     const t = setTimeout(() => load(1), 350);
     return () => clearTimeout(t);
-  }, [query, prov, kab, tingkat, status, kategori, pagination.pageSize]);
+  }, [query, prov, kab, tingkat, status, kategori, bidang, pagination.pageSize]);
   async function save(v: OrmasFormValues) {
     const pageAfterSave = editing ? pagination.page : 1;
     const url = editing ? "/api/ormas/" + editing._id : "/api/ormas";
@@ -360,6 +366,7 @@ export default function DataOrmasClient() {
                       tingkat,
                       status,
                       kategori,
+                      bidang,
                       format: "xlsx",
                     }),
                   "_blank",
@@ -381,6 +388,7 @@ export default function DataOrmasClient() {
                       tingkat,
                       status,
                       kategori,
+                      bidang,
                       format: "csv",
                     }),
                   "_blank",
@@ -431,6 +439,19 @@ export default function DataOrmasClient() {
             <option value="">Semua Kab/Kota</option>
             {kabs.map((k) => (
               <option key={k}>{k}</option>
+            ))}
+          </select>
+          <select
+            value={bidang}
+            onChange={(e) => setBidang(e.target.value)}
+            className="rounded-xl border px-3 py-2.5"
+          >
+            <option value="">Semua Bidang Kegiatan</option>
+            <option value="None">Kosong / None</option>
+            {fields.map((field) => (
+              <option key={field} value={field}>
+                {field}
+              </option>
             ))}
           </select>
           <select

@@ -18,6 +18,7 @@ import {
   Bell,
   ClipboardCheck,
   SlidersHorizontal,
+  Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { SessionUser } from "@/lib/auth";
@@ -162,6 +163,16 @@ export default function DashboardShell({
           )}
           {user?.role === "Administrator" && (
             <Link
+              href="/dashboard/laporan/rekap-pengguna"
+              onClick={() => setOpen(false)}
+              className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm ${active("/dashboard/laporan/rekap-pengguna") ? "bg-blue-700 font-semibold" : "text-blue-100 hover:bg-blue-900"}`}
+            >
+              <Users size={18} />
+              Rekap Pengguna
+            </Link>
+          )}
+          {user?.role === "Administrator" && (
+            <Link
               href="/dashboard/tambah-akun"
               onClick={() => setOpen(false)}
               className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm ${active("/dashboard/tambah-akun") ? "bg-blue-700 font-semibold" : "text-blue-100 hover:bg-blue-900"}`}
@@ -265,6 +276,7 @@ function pageTitle(path: string) {
   if (path.startsWith("/dashboard/laporan/daerah-pengirim")) return "Daerah Pengirim Data";
   if (path.startsWith("/dashboard/laporan/rekap-ormas")) return "Rekap Data Ormas";
   if (path.startsWith("/dashboard/laporan/data-tidak-lengkap")) return "Data Ormas Belum Lengkap";
+  if (path.startsWith("/dashboard/laporan/rekap-pengguna")) return "Rekap Pengguna";
   if (path.startsWith("/dashboard/pengaturan-akun")) return "Pengaturan Akun";
   if (path.startsWith("/dashboard/pengaturan-menu")) return "Pengaturan Menu";
   if (path.startsWith("/dashboard/tambah-akun")) return "Tambah Akun";

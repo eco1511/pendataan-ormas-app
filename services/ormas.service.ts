@@ -1,5 +1,6 @@
 import { connectMongoDB } from '@/lib/mongodb';
 import { Ormas } from '@/models/Ormas';
+import { User } from '@/models/User';
 import { BIDANG_KEGIATAN, KATEGORI_ORMAS } from '@/lib/ormas-master-data';
 
 const JUMLAH_PROVINSI_INDONESIA = 38;
@@ -62,8 +63,22 @@ function buildFilter(params: Record<string, string | undefined>) {
     filter.kategoriOrmas = kategori;
   }
   if (bidang) {
-    const escapedBidang = bidang.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    filter.bidangKegiatan = new RegExp(`(^|[,;|\\n]\\s*)${escapedBidang}(\\s*[,;|\\n]|$)`);
+    if (bidang === 'None') {
+      filter.$and = [
+        ...(filter.$and || []),
+        {
+          $or: [
+            { bidangKegiatan: /^\s*$/ },
+            { bidangKegiatan: /^\s*none\s*$/i },
+            { bidangKegiatan: null },
+            { bidangKegiatan: { $exists: false } },
+          ],
+        },
+      ];
+    } else {
+      const escapedBidang = bidang.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.bidangKegiatan = new RegExp(`(^|[,;|\\n]\\s*)${escapedBidang}(\\s*[,;|\\n]|$)`);
+    }
   }
   return filter;
 }
@@ -435,4 +450,125 @@ export async function getIncompleteOrmasRecap() {
     totals,
     data,
   };
+}
+
+export async function getUserWorkRecap() {
+  await connectMongoDB();
+
+  const rows = await Ormas.aggregate([
+    { $match: { statusData: { $ne: 'Deleted' } } },
+    {
+      $project: {
+        username: {
+          $let: {
+            vars: {
+              updatedBy: { $trim: { input: { $ifNull: ['$userUpdate', ''] } } },
+              createdBy: { $trim: { input: { $ifNull: ['$userInput', ''] } } },
+            },
+            in: {
+              $cond: [
+                { $ne: ['$$updatedBy', ''] },
+                '$$updatedBy',
+                '$$createdBy',
+              ],
+            },
+          },
+        },
+        provinsi: {
+          $let: {
+            vars: { value: { $trim: { input: { $ifNull: ['$provinsi', ''] } } } },
+            in: { $cond: [{ $eq: ['$$value', ''] }, 'Belum diketahui', '$$value'] },
+          },
+        },
+        kabupatenKota: {
+          $let: {
+            vars: { value: { $trim: { input: { $ifNull: ['$kabupatenKota', ''] } } } },
+            in: { $cond: [{ $eq: ['$$value', ''] }, 'Tidak diisi / tingkat provinsi', '$$value'] },
+          },
+        },
+        kategori: { $trim: { input: { $ifNull: ['$kategoriOrmas', ''] } } },
+        status: { $trim: { input: { $ifNull: ['$statusKepengurusan', ''] } } },
+        bidang: { $trim: { input: { $ifNull: ['$bidangKegiatan', ''] } } },
+      },
+    },
+    { $match: { username: { $ne: '' } } },
+    {
+      $group: {
+        _id: {
+          username: '$username',
+          provinsi: '$provinsi',
+          kabupatenKota: '$kabupatenKota',
+        },
+        totalOrmas: { $sum: 1 },
+        selesai: {
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  {
+                    $in: [
+                      '$kategori',
+                      ['Perkumpulan', 'Yayasan', 'Tidak Berbadan Hukum', 'Tidak diketahui/Tidak Terdaftar'],
+                    ],
+                  },
+                  { $ne: ['$status', ''] },
+                  { $ne: ['$bidang', ''] },
+                ],
+              },
+              1,
+              0,
+            ],
+          },
+        },
+      },
+    },
+    { $sort: { '_id.username': 1, '_id.provinsi': 1, '_id.kabupatenKota': 1 } },
+  ]);
+
+  const usernames = [...new Set(rows.map((row: any) => row._id.username))];
+  const users = await User.find(
+    { username: { $in: usernames } },
+    { username: 1, name: 1, _id: 0 },
+  ).lean();
+  const namesByUsername = new Map(users.map((user) => [user.username, user.name]));
+  const recap = new Map<string, {
+    username: string;
+    name: string;
+    totalOrmas: number;
+    selesai: number;
+    daerah: {
+      provinsi: string;
+      kabupatenKota: string;
+      totalOrmas: number;
+      selesai: number;
+      lengkap: boolean;
+    }[];
+  }>();
+
+  for (const row of rows) {
+    const username = row._id.username as string;
+    let user = recap.get(username);
+    if (!user) {
+      user = {
+        username,
+        name: namesByUsername.get(username) || username,
+        totalOrmas: 0,
+        selesai: 0,
+        daerah: [],
+      };
+      recap.set(username, user);
+    }
+
+    user.totalOrmas += row.totalOrmas;
+    user.selesai += row.selesai;
+    user.daerah.push({
+      provinsi: row._id.provinsi,
+      kabupatenKota: row._id.kabupatenKota,
+      totalOrmas: row.totalOrmas,
+      selesai: row.selesai,
+      lengkap: row.totalOrmas === row.selesai,
+    });
+  }
+
+  return [...recap.values()];
 }
