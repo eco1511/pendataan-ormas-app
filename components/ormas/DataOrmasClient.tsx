@@ -105,6 +105,8 @@ export default function DataOrmasClient() {
   const [importOpen, setImportOpen] = useState(false);
   const [importRows, setImportRows] = useState<any[]>([]);
   const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState(0);
+  const [importBatchId, setImportBatchId] = useState<string | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [toast, setToast] = useState<{
     message: string;
@@ -225,6 +227,8 @@ export default function DataOrmasClient() {
         return o;
       });
     if (!data.length) throw new Error("File tidak memiliki data untuk diimpor.");
+    setImportProgress(0);
+    setImportBatchId(null);
     setImportRows(data);
   }
   async function handleFile(file?: File) {
@@ -233,6 +237,8 @@ export default function DataOrmasClient() {
       await importFile(file);
     } catch (err: any) {
       setImportRows([]);
+      setImportProgress(0);
+      setImportBatchId(null);
       setToast({ message: err.message || "File tidak dapat dibaca.", type: "error" });
     }
   }
@@ -266,27 +272,76 @@ export default function DataOrmasClient() {
     if (!importRows.length || importing) return;
 
     setImporting(true);
+    let completedRows = importProgress;
+    let batchId = importBatchId || undefined;
     try {
-      const r = await fetch("/api/ormas/import", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ data: importRows }),
-      });
-      const d = await r.json();
-      if (!r.ok || !d.success) {
-        throw new Error(d.message || "Import gagal.");
+      async function sendBatch(rows: any[], rowOffset: number): Promise<void> {
+        const r = await fetch("/api/ormas/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            data: rows,
+            batchImportId: batchId,
+            rowOffset,
+          }),
+        });
+
+        const responseText = await r.text();
+        if (
+          r.status === 413 ||
+          /request entity too large|payload too large|request too large/i.test(responseText)
+        ) {
+          if (rows.length === 1) {
+            throw new Error(
+              `Baris ${rowOffset + 2} terlalu besar untuk dikirim ke server.`,
+            );
+          }
+          const middle = Math.ceil(rows.length / 2);
+          await sendBatch(rows.slice(0, middle), rowOffset);
+          await sendBatch(rows.slice(middle), rowOffset + middle);
+          return;
+        }
+
+        let d: any;
+        try {
+          d = JSON.parse(responseText);
+        } catch {
+          throw new Error(
+            `Respons server tidak valid (HTTP ${r.status}). Coba lagi atau hubungi administrator.`,
+          );
+        }
+        if (!r.ok || !d.success) {
+          throw new Error(d.message || `Import gagal (HTTP ${r.status}).`);
+        }
+
+        batchId = batchId || d.batchImportId;
+        completedRows += d.total ?? rows.length;
+        setImportProgress(completedRows);
+        if (batchId) setImportBatchId(batchId);
+      }
+
+      const batchSize = 500;
+      for (let offset = importProgress; offset < importRows.length; offset += batchSize) {
+        await sendBatch(importRows.slice(offset, offset + batchSize), offset);
       }
 
       setToast({
-        message: `Import selesai. ${d.total ?? importRows.length} data berhasil diimpor.`,
+        message: `Import selesai. ${completedRows} data berhasil diimpor.`,
         type: "success",
       });
       setImportOpen(false);
       setImportRows([]);
+      setImportProgress(0);
+      setImportBatchId(null);
       load(1);
     } catch (err) {
       setToast({
-        message: err instanceof Error ? err.message : "Import gagal.",
+        message:
+          completedRows > 0
+            ? `Impor berhenti setelah ${completedRows} dari ${importRows.length} baris. ${err instanceof Error ? err.message : "Import gagal."}`
+            : err instanceof Error
+              ? err.message
+              : "Import gagal.",
         type: "error",
       });
     } finally {
@@ -797,7 +852,8 @@ export default function DataOrmasClient() {
               </div>
               {importing && (
                 <p role="status" className="text-right text-sm text-gray-500">
-                  Sedang mengimpor data. Mohon tunggu hingga proses selesai.
+                  Sedang mengimpor {importProgress} dari {importRows.length} baris.
+                  Mohon tunggu hingga proses selesai.
                 </p>
               )}
             </div>

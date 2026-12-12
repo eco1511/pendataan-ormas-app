@@ -41,7 +41,18 @@ export async function POST(req: Request) {
 
     await connectMongoDB();
 
-    const batchImportId = crypto.randomUUID();
+    const requestedBatchImportId = body?.batchImportId;
+    const importId =
+      typeof requestedBatchImportId === 'string' &&
+      /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(
+        requestedBatchImportId
+      )
+        ? requestedBatchImportId
+        : crypto.randomUUID();
+    const rowOffset =
+      Number.isSafeInteger(body?.rowOffset) && body.rowOffset >= 0
+        ? body.rowOffset
+        : 0;
 
     const documents = rows.map((raw: any, index: number) => {
       const d: any = {};
@@ -110,8 +121,8 @@ export async function POST(req: Request) {
         tanggalUpdate: new Date(),
 
         // Informasi import
-        batchImportId,
-        nomorBarisImport: index + 2,
+        batchImportId: importId,
+        nomorBarisImport: rowOffset + index + 2,
 
         // Simpan data asli Excel
         dataAsliImport: raw,
@@ -135,14 +146,14 @@ export async function POST(req: Request) {
       user.username,
       'Import',
       '-',
-      `Mengimpor ${documents.length} data Ormas. Batch: ${batchImportId}`
+      `Mengimpor ${documents.length} data Ormas. Batch: ${importId}`
     );
 
     // Response sederhana
     return NextResponse.json(
       {
         success: true,
-        batchImportId,
+        batchImportId: importId,
         total: documents.length,
         message: 'Import data berhasil.',
       },
