@@ -104,6 +104,7 @@ export default function DataOrmasClient() {
   const [editing, setEditing] = useState<any>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [importRows, setImportRows] = useState<any[]>([]);
+  const [importing, setImporting] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [toast, setToast] = useState<{
     message: string;
@@ -262,20 +263,34 @@ export default function DataOrmasClient() {
     return m[h];
   }
   async function processImport() {
-    const r = await fetch("/api/ormas/import", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ data: importRows }),
-    });
-    const d = await r.json();
-    setToast({
-      message: d.message || "Import selesai",
-      type: r.ok ? "success" : "error",
-    });
-    if (r.ok) {
+    if (!importRows.length || importing) return;
+
+    setImporting(true);
+    try {
+      const r = await fetch("/api/ormas/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: importRows }),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) {
+        throw new Error(d.message || "Import gagal.");
+      }
+
+      setToast({
+        message: `Import selesai. ${d.total ?? importRows.length} data berhasil diimpor.`,
+        type: "success",
+      });
       setImportOpen(false);
       setImportRows([]);
       load(1);
+    } catch (err) {
+      setToast({
+        message: err instanceof Error ? err.message : "Import gagal.",
+        type: "error",
+      });
+    } finally {
+      setImporting(false);
     }
   }
   function downloadTemplate() {
@@ -656,7 +671,10 @@ export default function DataOrmasClient() {
       )}
       {importOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-6">
+          <div
+            aria-busy={importing}
+            className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-6"
+          >
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-bold">Import Data Excel / CSV</h2>
@@ -664,13 +682,18 @@ export default function DataOrmasClient() {
                   Semua baris berisi data akan diproses.
                 </p>
               </div>
-              <button onClick={() => setImportOpen(false)}>
+              <button
+                onClick={() => setImportOpen(false)}
+                disabled={importing}
+                aria-label="Tutup dialog import"
+              >
                 <X />
               </button>
             </div>
             <div className="mt-5 space-y-4">
               <button
                 onClick={downloadTemplate}
+                disabled={importing}
                 className="rounded-xl bg-blue-800 px-4 py-2 text-sm font-semibold text-white"
               >
                 Download Template Excel
@@ -679,12 +702,14 @@ export default function DataOrmasClient() {
                 htmlFor="import-file"
                 onDragEnter={(event) => {
                   event.preventDefault();
-                  setIsDraggingFile(true);
+                  if (!importing) setIsDraggingFile(true);
                 }}
                 onDragOver={(event) => event.preventDefault()}
                 onDragLeave={() => setIsDraggingFile(false)}
                 onDrop={handleDrop}
-                className={`flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center text-sm font-semibold transition ${
+                className={`flex min-h-36 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center text-sm font-semibold transition ${
+                  importing ? "pointer-events-none opacity-50" : "cursor-pointer"
+                } ${
                   isDraggingFile
                     ? "border-amber-500 bg-amber-50 text-amber-700"
                     : "border-amber-300 bg-amber-50 text-amber-700 hover:border-amber-500 hover:bg-amber-100"
@@ -701,6 +726,7 @@ export default function DataOrmasClient() {
                 type="file"
                 accept=".xlsx,.xls,.csv"
                 onChange={(event) => void handleFile(event.target.files?.[0])}
+                disabled={importing}
                 className="hidden"
               />
               {importRows.length > 0 && (
@@ -751,6 +777,7 @@ export default function DataOrmasClient() {
                   <div className="flex justify-end gap-2">
                     <button
                       onClick={() => setImportOpen(false)}
+                      disabled={importing}
                       className="rounded-xl border px-4 py-2"
                     >
                       Batal
@@ -761,12 +788,18 @@ export default function DataOrmasClient() {
               <div className="flex justify-end gap-2">
                 <button
                   onClick={processImport}
-                  disabled={!importRows.length}
-                  className="rounded-xl bg-amber-500 px-5 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={!importRows.length || importing}
+                  className="flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Proses Import
+                  {importing && <RefreshCw size={16} className="animate-spin" />}
+                  {importing ? "Mengimpor..." : "Proses Import"}
                 </button>
               </div>
+              {importing && (
+                <p role="status" className="text-right text-sm text-gray-500">
+                  Sedang mengimpor data. Mohon tunggu hingga proses selesai.
+                </p>
+              )}
             </div>
           </div>
         </div>
