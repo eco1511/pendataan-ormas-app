@@ -470,6 +470,7 @@ export default function DataOrmasClient() {
             className="rounded-xl border px-3 py-2.5"
           >
             <option value="">Semua Status</option>
+            <option value="None">Kosong / None</option>
             <option>Pusat</option>
             <option>Cabang</option>
           </select>

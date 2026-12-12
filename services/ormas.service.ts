@@ -56,7 +56,21 @@ function buildFilter(params: Record<string, string | undefined>) {
   if (provinsi) filter.provinsi = provinsi;
   if (kabupaten) filter.kabupatenKota = kabupaten;
   if (tingkat) filter.tingkat = tingkat;
-  if (status) filter.statusKepengurusan = status;
+  if (status === 'None') {
+    filter.$and = [
+      ...(filter.$and || []),
+      {
+        $or: [
+          { statusKepengurusan: /^\s*$/ },
+          { statusKepengurusan: /^\s*none\s*$/i },
+          { statusKepengurusan: null },
+          { statusKepengurusan: { $exists: false } },
+        ],
+      },
+    ];
+  } else if (status) {
+    filter.statusKepengurusan = status;
+  }
   if (kategori === 'None') {
     filter.kategoriOrmas = { $nin: KATEGORI_ORMAS.filter((value) => value !== 'None') };
   } else if (kategori) {
