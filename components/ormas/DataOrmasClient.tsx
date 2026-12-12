@@ -216,7 +216,6 @@ export default function DataOrmasClient() {
     const data = matrix
       .slice(1)
       .filter((row) => row.some((cell) => String(cell ?? "").trim() !== ""))
-      .slice(0, 5000)
       .map((row) => {
         const o: any = {};
         HEADERS.forEach(
@@ -662,7 +661,7 @@ export default function DataOrmasClient() {
               <div>
                 <h2 className="text-lg font-bold">Import Data Excel / CSV</h2>
                 <p className="text-sm text-gray-500">
-                  Maksimal 5.000 baris per proses.
+                  Semua baris berisi data akan diproses.
                 </p>
               </div>
               <button onClick={() => setImportOpen(false)}>

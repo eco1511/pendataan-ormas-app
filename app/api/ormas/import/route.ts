@@ -39,16 +39,6 @@ export async function POST(req: Request) {
       );
     }
 
-    if (rows.length > 5000) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: 'Maksimal 5.000 baris per proses import.',
-        },
-        { status: 400 }
-      );
-    }
-
     await connectMongoDB();
 
     const batchImportId = crypto.randomUUID();
