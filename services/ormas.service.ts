@@ -5,6 +5,16 @@ import { BIDANG_KEGIATAN, KATEGORI_ORMAS } from '@/lib/ormas-master-data';
 
 const JUMLAH_PROVINSI_INDONESIA = 38;
 const JUMLAH_KABUPATEN_KOTA_INDONESIA = 514;
+const STATUS_PUSAT_REGEX = /^\s*Pusat\s*$/i;
+const STATUS_CABANG_REGEX = /^\s*Cabang\s*$/i;
+
+function normalizedStatusExpression() {
+  return {
+    $toLower: {
+      $trim: { input: { $ifNull: ['$statusKepengurusan', ''] } },
+    },
+  };
+}
 
 export type OrmasInput = {
   namaOrmas: string; kategoriOrmas: typeof KATEGORI_ORMAS[number]; nomorSkt: string; periode?: string; statusKepengurusan: ''|'Pusat'|'Cabang'; ketua: string; sekretaris?: string;
@@ -57,17 +67,14 @@ function buildFilter(params: Record<string, string | undefined>) {
   if (kabupaten) filter.kabupatenKota = kabupaten;
   if (tingkat) filter.tingkat = tingkat;
   if (status === 'None') {
-    filter.$and = [
-      ...(filter.$and || []),
-      {
-        $or: [
-          { statusKepengurusan: /^\s*$/ },
-          { statusKepengurusan: /^\s*none\s*$/i },
-          { statusKepengurusan: null },
-          { statusKepengurusan: { $exists: false } },
-        ],
-      },
+    filter.$nor = [
+      { statusKepengurusan: STATUS_PUSAT_REGEX },
+      { statusKepengurusan: STATUS_CABANG_REGEX },
     ];
+  } else if (status === 'Pusat') {
+    filter.statusKepengurusan = STATUS_PUSAT_REGEX;
+  } else if (status === 'Cabang') {
+    filter.statusKepengurusan = STATUS_CABANG_REGEX;
   } else if (status) {
     filter.statusKepengurusan = status;
   }
@@ -150,7 +157,40 @@ export async function exportOrmas(params: Record<string, string>) {
 export async function getDashboardStats() {
   await connectMongoDB();
   const filter = { statusData: { $ne: 'Deleted' } };
-  const [summary] = await Ormas.aggregate([{ $match: filter }, { $group: { _id: null, total: { $sum: 1 }, pusat: { $sum: { $cond: [{ $eq: ['$statusKepengurusan', 'Pusat'] }, 1, 0] } }, cabang: { $sum: { $cond: [{ $eq: ['$statusKepengurusan', 'Cabang'] }, 1, 0] } }, nasional: { $sum: { $cond: [{ $eq: ['$tingkat', 'Nasional'] }, 1, 0] } }, bidangKegiatanTerisi: { $sum: { $cond: [{ $ne: [{ $trim: { input: { $ifNull: ['$bidangKegiatan', ''] } } }, ''] }, 1, 0] } } } }]);
+  const [summary] = await Ormas.aggregate([
+    { $match: filter },
+    {
+      $group: {
+        _id: null,
+        total: { $sum: 1 },
+        pusat: {
+          $sum: {
+            $cond: [{ $eq: [normalizedStatusExpression(), 'pusat'] }, 1, 0],
+          },
+        },
+        cabang: {
+          $sum: {
+            $cond: [{ $eq: [normalizedStatusExpression(), 'cabang'] }, 1, 0],
+          },
+        },
+        nasional: { $sum: { $cond: [{ $eq: ['$tingkat', 'Nasional'] }, 1, 0] } },
+        bidangKegiatanTerisi: {
+          $sum: {
+            $cond: [
+              {
+                $ne: [
+                  { $trim: { input: { $ifNull: ['$bidangKegiatan', ''] } } },
+                  '',
+                ],
+              },
+              1,
+              0,
+            ],
+          },
+        },
+      },
+    },
+  ]);
   const latest = await Ormas.findOne(filter, { tanggalUpdate: 1, createdAt: 1 }).sort({ tanggalUpdate: -1, createdAt: -1 }).lean<any>();
   const [byProvinsi, byBidang, byTingkat, byWilayah, byKategoriOrmas, jumlahProvinsi, jumlahKabupatenKota] = await Promise.all([
     Ormas.aggregate([{ $match: { ...filter, provinsi: { $ne: '' } } }, { $group: { _id: '$provinsi', jumlah: { $sum: 1 } } }, { $sort: { jumlah: -1 } }]),
@@ -297,10 +337,7 @@ export async function getIncompleteOrmasRecap() {
             },
           },
           kategori: { $trim: { input: { $ifNull: ['$kategoriOrmas', ''] } } },
-          status: { $trim: { input: { $ifNull: ['$statusKepengurusan', ''] } } },
-          statusLower: {
-            $toLower: { $trim: { input: { $ifNull: ['$statusKepengurusan', ''] } } },
-          },
+          statusLower: normalizedStatusExpression(),
           bidangTerisi: {
             $ne: [{ $trim: { input: { $ifNull: ['$bidangKegiatan', ''] } } }, ''],
           },
@@ -311,7 +348,6 @@ export async function getIncompleteOrmasRecap() {
           provinsi: 1,
           kabupatenKota: 1,
           kategori: 1,
-          status: 1,
           statusLower: 1,
           bidangTerisi: 1,
           kategoriKosong: {
@@ -319,7 +355,9 @@ export async function getIncompleteOrmasRecap() {
               $in: ['$kategori', ['Perkumpulan', 'Yayasan', 'Tidak Berbadan Hukum', 'Tidak diketahui/Tidak Terdaftar']],
             }],
           },
-          statusKepengurusanKosong: { $in: ['$statusLower', ['', 'none']] },
+          statusKepengurusanKosong: {
+            $not: [{ $in: ['$statusLower', ['pusat', 'cabang']] }],
+          },
           bidangKegiatanKosong: { $not: ['$bidangTerisi'] },
         },
       },
@@ -330,8 +368,8 @@ export async function getIncompleteOrmasRecap() {
               $group: {
                 _id: null,
                 totalOrmas: { $sum: 1 },
-                pusat: { $sum: { $cond: [{ $eq: ['$status', 'Pusat'] }, 1, 0] } },
-                cabang: { $sum: { $cond: [{ $eq: ['$status', 'Cabang'] }, 1, 0] } },
+                pusat: { $sum: { $cond: [{ $eq: ['$statusLower', 'pusat'] }, 1, 0] } },
+                cabang: { $sum: { $cond: [{ $eq: ['$statusLower', 'cabang'] }, 1, 0] } },
                 statusKepengurusanKosong: { $sum: { $cond: ['$statusKepengurusanKosong', 1, 0] } },
                 perkumpulan: { $sum: { $cond: [{ $eq: ['$kategori', 'Perkumpulan'] }, 1, 0] } },
                 yayasan: { $sum: { $cond: [{ $eq: ['$kategori', 'Yayasan'] }, 1, 0] } },
