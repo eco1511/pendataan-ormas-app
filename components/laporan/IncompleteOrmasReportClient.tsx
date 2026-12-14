@@ -2,6 +2,8 @@
 
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { AlertTriangle, MapPinned, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { KATEGORI_ORMAS } from "@/lib/ormas-master-data";
 
 type IncompleteCounts = {
   ormasBelumLengkap: number;
@@ -37,6 +39,16 @@ type IncompleteRecap = {
   data: IncompleteProvince[];
 };
 
+type OrmasCompletenessRow = {
+  _id: string;
+  namaOrmas: string;
+  kategoriOrmas?: string;
+  statusKepengurusan?: string;
+  bidangKegiatan?: string;
+  provinsi?: string;
+  kabupatenKota?: string;
+};
+
 const formatNumber = (value: number) =>
   new Intl.NumberFormat("id-ID").format(value);
 const formatPercentage = (value: number, total: number) =>
@@ -45,10 +57,32 @@ const formatPercentage = (value: number, total: number) =>
     maximumFractionDigits: 2,
   }) : "0,00"}%`;
 
+function isOrmasComplete(ormas: OrmasCompletenessRow) {
+  const category = String(ormas.kategoriOrmas ?? "").trim();
+  const status = String(ormas.statusKepengurusan ?? "")
+    .trim()
+    .toLowerCase();
+  const bidang = String(ormas.bidangKegiatan ?? "").trim();
+
+  return (
+    KATEGORI_ORMAS.some((value) => value !== "None" && value === category) &&
+    (status === "pusat" || status === "cabang") &&
+    bidang !== ""
+  );
+}
+
 export default function IncompleteOrmasReportClient() {
   const [recap, setRecap] = useState<IncompleteRecap | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [ormasRows, setOrmasRows] = useState<OrmasCompletenessRow[]>([]);
+  const [ormasLoading, setOrmasLoading] = useState(true);
+  const [ormasError, setOrmasError] = useState("");
+  const [ormasPage, setOrmasPage] = useState(1);
+  const [ormasTotal, setOrmasTotal] = useState(0);
+  const [ormasTotalPages, setOrmasTotalPages] = useState(0);
+  const [ormasSearch, setOrmasSearch] = useState("");
+  const [ormasRefreshKey, setOrmasRefreshKey] = useState(0);
 
   const fetchRecap = useCallback(async () => {
     const response = await fetch("/api/laporan/data-tidak-lengkap", {
@@ -86,6 +120,44 @@ export default function IncompleteOrmasReportClient() {
     };
   }, [fetchRecap]);
 
+  useEffect(() => {
+    let active = true;
+    const timeout = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({
+          page: String(ormasPage),
+          pageSize: "20",
+          search: ormasSearch,
+        });
+        const response = await fetch(`/api/ormas?${params}`);
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Gagal memuat data Ormas.");
+        }
+
+        if (active) {
+          setOrmasRows(result.data || []);
+          setOrmasTotal(result.total || 0);
+          setOrmasTotalPages(result.totalPages || 0);
+        }
+      } catch (cause) {
+        if (active) {
+          setOrmasError(
+            cause instanceof Error ? cause.message : "Gagal memuat data Ormas.",
+          );
+        }
+      } finally {
+        if (active) setOrmasLoading(false);
+      }
+    }, 250);
+
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, [ormasPage, ormasRefreshKey, ormasSearch]);
+
   async function load() {
     setLoading(true);
     setError("");
@@ -99,6 +171,19 @@ export default function IncompleteOrmasReportClient() {
     } finally {
       setLoading(false);
     }
+  }
+
+  function refreshAll() {
+    void load();
+    setOrmasLoading(true);
+    setOrmasError("");
+    setOrmasRefreshKey((key) => key + 1);
+  }
+
+  function changeOrmasPage(page: number) {
+    setOrmasPage(page);
+    setOrmasLoading(true);
+    setOrmasError("");
   }
 
   const totals = recap?.totals;
@@ -129,11 +214,14 @@ export default function IncompleteOrmasReportClient() {
             </p>
           </div>
           <button
-            onClick={() => void load()}
-            disabled={loading}
+            onClick={refreshAll}
+            disabled={loading || ormasLoading}
             className="flex items-center gap-2 rounded-xl border border-blue-700 bg-blue-900 px-4 py-2 text-sm font-medium hover:bg-blue-800 disabled:opacity-60"
           >
-            <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+            <RefreshCw
+              size={16}
+              className={loading || ormasLoading ? "animate-spin" : ""}
+            />
             Perbarui data
           </button>
         </div>
@@ -289,6 +377,138 @@ export default function IncompleteOrmasReportClient() {
               )}
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
+          <div>
+            <h2 className="font-bold text-slate-900">Kelengkapan per Ormas</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Baris hijau menandakan data Ormas tersebut sudah lengkap.
+            </p>
+          </div>
+          <input
+            type="search"
+            value={ormasSearch}
+            onChange={(event) => {
+              setOrmasSearch(event.target.value);
+              setOrmasPage(1);
+              setOrmasLoading(true);
+              setOrmasError("");
+            }}
+            placeholder="Cari nama, nomor SKT, atau wilayah"
+            aria-label="Cari data Ormas"
+            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm sm:w-80"
+          />
+        </div>
+        {ormasError && (
+          <div className="border-b border-red-200 bg-red-50 px-5 py-3 text-sm text-red-700">
+            {ormasError}
+          </div>
+        )}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[900px] text-sm">
+            <thead className="bg-slate-50 text-slate-600">
+              <tr>
+                <th className="px-5 py-3 text-left">Nama Ormas</th>
+                <th className="px-4 py-3 text-left">Wilayah</th>
+                <th className="px-4 py-3 text-left">Kategori</th>
+                <th className="px-4 py-3 text-left">Status</th>
+                <th className="px-4 py-3 text-left">Bidang Kegiatan</th>
+                <th className="px-5 py-3 text-left">Kelengkapan</th>
+              </tr>
+            </thead>
+            <tbody aria-busy={ormasLoading}>
+              {ormasLoading ? (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-slate-400">
+                    Memuat data Ormas...
+                  </td>
+                </tr>
+              ) : ormasRows.length ? (
+                ormasRows.map((ormas) => {
+                  const complete = isOrmasComplete(ormas);
+                  return (
+                    <tr
+                      key={ormas._id}
+                      className={`border-t ${
+                        complete
+                          ? "bg-emerald-50 text-emerald-900"
+                          : "text-slate-700"
+                      }`}
+                    >
+                      <td className="px-5 py-3 font-medium">
+                        <Link
+                          href={`/dashboard/data-ormas/${ormas._id}`}
+                          className="hover:underline"
+                        >
+                          {ormas.namaOrmas || "Tanpa nama"}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3">
+                        {[ormas.kabupatenKota, ormas.provinsi]
+                          .filter(Boolean)
+                          .join(", ") || "-"}
+                      </td>
+                      <td className="px-4 py-3">
+                        {ormas.kategoriOrmas || "None"}
+                      </td>
+                      <td className="px-4 py-3">
+                        {ormas.statusKepengurusan || "-"}
+                      </td>
+                      <td className="px-4 py-3">
+                        {ormas.bidangKegiatan || "-"}
+                      </td>
+                      <td className="px-5 py-3">
+                        {complete ? (
+                          <CompletenessBadge />
+                        ) : (
+                          <span className="text-slate-500">Belum lengkap</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-slate-400">
+                    Tidak ada data Ormas yang cocok.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3 text-sm text-slate-600">
+          <span>
+            Menampilkan{" "}
+            {ormasTotal ? (ormasPage - 1) * 20 + 1 : 0}–
+            {Math.min(ormasPage * 20, ormasTotal)} dari{" "}
+            {formatNumber(ormasTotal)} Ormas
+          </span>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => changeOrmasPage(ormasPage - 1)}
+              disabled={ormasLoading || ormasPage <= 1}
+              className="rounded-lg border px-3 py-1.5 disabled:opacity-40"
+            >
+              Sebelumnya
+            </button>
+            <span>
+              Halaman {ormasPage}/{Math.max(ormasTotalPages, 1)}
+            </span>
+            <button
+              onClick={() => changeOrmasPage(ormasPage + 1)}
+              disabled={
+                ormasLoading ||
+                ormasPage >= Math.max(ormasTotalPages, 1)
+              }
+              className="rounded-lg border px-3 py-1.5 disabled:opacity-40"
+            >
+              Berikutnya
+            </button>
+          </div>
         </div>
       </section>
     </div>
